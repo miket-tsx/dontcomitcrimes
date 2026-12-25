@@ -1,0 +1,71 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number without the v, for example 1.0.0"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Download Stardew Valley reference assemblies
+        run: |
+          git clone --depth 1 --branch SDV1.6.15-SMAPI4.4.0 \
+            https://github.com/StardewModders/mod-reference-assemblies.git \
+            "$RUNNER_TEMP/sdv-refs"
+
+      - name: Build mod and make zip
+        run: dotnet build dontcomitcrimes.csproj -c Release -p:GamePath="$RUNNER_TEMP/sdv-refs" -p:EnableModDeploy=false
+
+      - name: Prepare release asset
+        id: asset
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open("manifest.json"))["Version"])')
+          zip_path=$(find bin/Release -maxdepth 3 -type f -name '*.zip' | head -n 1)
+          if [ -z "$zip_path" ]; then
+            echo "No release zip found"
+            exit 1
+          fi
+          mkdir -p release
+          asset="release/dontcomitcrimes-$version.zip"
+          cp "$zip_path" "$asset"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="v${{ inputs.version }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: "Don't Commit Crimes ${{ steps.tag.outputs.tag }}"
+          generate_release_notes: true
+          files: ${{ steps.asset.outputs.asset }}
+          fail_on_unmatched_files: true
