@@ -1,0 +1,10 @@
+{
+  "Name": "Don't Commit Crimes",
+  "Author": "rawlix",
+  "Version": "1.0.0",
+  "Description": "Pick pockets, burgle homes, hide loot on your farm, sell it to a shady dealer in a bush, and talk your way out of court. Or dig out of jail with a spoon.",
+  "UniqueID": "rawlix.DontComitCrimes",
+  "EntryDll": "dontcomitcrimes.dll",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": []
+}
